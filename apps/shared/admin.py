@@ -5,6 +5,7 @@ from apps.product.translation import CustomAdmin
 from apps.shared.models import (
     AppInfo,
     Banner,
+    CatalogBanner,
     FAQ,
     Region,
     SiteConfig,
@@ -44,6 +45,15 @@ class BannerAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "ordering", "is_active", "image_preview")
     list_editable = ("ordering", "is_active")
     readonly_fields = ('image_compressed', )
+
+    image_preview = image_preview
+
+
+@admin.register(CatalogBanner)
+class CatalogBannerAdmin(admin.ModelAdmin):
+    list_display = ("id", "ordering", "is_active", "image_preview")
+    list_editable = ("ordering", "is_active")
+    readonly_fields = ("image_compressed", "image_preview")
 
     image_preview = image_preview
 

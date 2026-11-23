@@ -42,6 +42,20 @@ class UserProvisionView(InternalAPIView):
         return Response({"success": True, "result": ProfileSerializer(user).data})
 
 
+class UserDeductBalanceView(InternalAPIView):
+    def post(self, request, *args, **kwargs):
+        user, err = self._resolve_user(request.data)
+        if err:
+            return err
+        amount = int(request.data.get("amount", 0))
+        if amount > 0:
+            user.balance = max(0, user.balance - amount)
+            user.save(update_fields=["balance"])
+            from apps.transaction.services.bonus_service import BonusService
+            BonusService._clear_user_balance_cache(user.id)
+        return Response({"success": True, "balance": user.balance})
+
+
 class BonusCheckView(InternalAPIView):
     def get(self, request, *args, **kwargs):
         return BonusService.check_code(request.query_params.get("code", ""))

@@ -64,6 +64,22 @@ class Banner(BaseModel):
         return self.name
 
 
+class CatalogBanner(BaseModel):
+    image = models.ImageField(upload_to="catalog_banners/", null=True, blank=True)
+    image_compressed = models.ImageField(upload_to="catalog_banners/compressed/",
+                                         null=True, blank=True)
+    ordering = models.IntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["ordering"]
+        verbose_name = "Catalog Banner"
+        verbose_name_plural = "Catalog Banners"
+
+    def __str__(self):
+        return f"Catalog Banner #{self.pk}"
+
+
 def default_call_center_phones():
     return ["+998 99 653 33 66"]
 

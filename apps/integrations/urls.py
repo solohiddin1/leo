@@ -9,11 +9,13 @@ from apps.integrations.views import (
     OrderConfirmView,
     OrderCreateView,
     OrderListView,
+    UserDeductBalanceView,
     UserProvisionView,
 )
 
 urlpatterns = [
     path("user/provision/", UserProvisionView.as_view(), name="internal-user-provision"),
+    path("user/deduct-balance/", UserDeductBalanceView.as_view(), name="internal-user-deduct-balance"),
     path("bonus/check/", BonusCheckView.as_view(), name="internal-bonus-check"),
     path("bonus/redeem/", BonusRedeemView.as_view(), name="internal-bonus-redeem"),
     path("cart/", CartDetailView.as_view(), name="internal-cart-detail"),
