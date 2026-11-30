@@ -67,6 +67,11 @@ class Command(BaseCommand):
             action="store_true",
             help="Skip compressing catalog images to WebP at the end of migration",
         )
+        parser.add_argument(
+            "--sync-balances",
+            action="store_true",
+            help="Overwrite existing leo user balances with usta-source summa",
+        )
 
     def handle(self, *args, **options):
         from django.db.models.signals import post_save
@@ -107,7 +112,9 @@ class Command(BaseCommand):
                     by_model.get("product.productimage", []), product_map
                 )
                 user_map = self._migrate_users(
-                    by_model.get("user.telegramuser", []), region_map
+                    by_model.get("user.telegramuser", []),
+                    region_map,
+                    sync_balances=options["sync_balances"],
                 )
                 bonus_map, bonus_code_map = self._migrate_bonuses(
                     by_model.get("product.bonus", []),
@@ -351,7 +358,9 @@ class Command(BaseCommand):
 
     # -- users ------------------------------------------------------------------
 
-    def _migrate_users(self, telegram_user_rows, region_map):
+    def _migrate_users(self, telegram_user_rows, region_map, sync_balances=False):
+        from apps.transaction.services.bonus_service import BonusService
+
         user_map = {}
         taken_usernames = set(User.objects.values_list("username", flat=True))
 
@@ -368,14 +377,22 @@ class Command(BaseCommand):
             if existing:
                 user_map[row["pk"]] = existing.id
                 update_fields = []
-                if existing.balance == 0 and fields.get("summa", 0) > 0:
-                    existing.balance = fields["summa"]
+                usta_summa = fields.get("summa", 0)
+                if sync_balances:
+                    if existing.balance != usta_summa:
+                        existing.balance = usta_summa
+                        update_fields.append("balance")
+                        self._count("users.balances_synced")
+                elif existing.balance == 0 and usta_summa > 0:
+                    existing.balance = usta_summa
                     update_fields.append("balance")
                 if not existing.telegram_id:
                     existing.telegram_id = str(chat_id)
                     update_fields.append("telegram_id")
                 if update_fields:
                     existing.save(update_fields=update_fields)
+                    if "balance" in update_fields:
+                        BonusService._clear_user_balance_cache(existing.id)
                 self._count("users.matched")
                 continue
 
