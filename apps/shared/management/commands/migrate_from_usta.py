@@ -283,7 +283,9 @@ class Command(BaseCommand):
 
         for subcategory_id, usta_parent_pk in pending_parents.items():
             parent_id = subcategory_map.get(usta_parent_pk)
-            if parent_id:
+            if not parent_id and SubCategory.objects.filter(pk=usta_parent_pk).exists():
+                parent_id = usta_parent_pk
+            if parent_id and parent_id != subcategory_id:
                 SubCategory.objects.filter(pk=subcategory_id).update(parent_id=parent_id)
         return subcategory_map
 

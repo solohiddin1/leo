@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import URLPattern, URLResolver, include, path
+from django.urls import URLPattern, URLResolver, include, path, re_path
 
 from apps.shared.utils.swagger import (
     ProtectedSpectacularAPIView,
@@ -17,6 +17,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/order/", include("apps.order.urls")),
     path("api/v1/notification/", include("apps.notification.urls")),
     path("api/v1/internal/", include("apps.integrations.urls")),
+    re_path(r"^(?P<lang>uz|ru)/api/v1/", include("apps.integrations.bot_urls")),
 ]
 
 if settings.DEBUG:

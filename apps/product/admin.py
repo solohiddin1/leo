@@ -40,7 +40,8 @@ class CategoryAdmin(CustomAdmin):
 
 @admin.register(SubCategory)
 class SubCategoryAdmin(TabbedTranslationAdmin):
-    list_display = ("id", "name_uz", "name_ru", "category", "image_preview")
+    list_display = ("id", "name_uz", "name_ru", "category", "parent", "image_preview")
+    list_filter = ("category", "parent")
     search_fields = ("name", "name_uz", "name_ru", "category__name", "category__name_uz", "category__name_ru")
     readonly_fields = ['image_compressed']
     image_preview = image_preview
