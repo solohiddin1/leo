@@ -23,7 +23,7 @@ from apps.user.api.views.telegram_otp import (
 )
 
 urlpatterns = [
-    path("register/", RegisterAPIView.as_view(), name="index"),
+    # path("register/", RegisterAPIView.as_view(), name="index"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("telegram_otp_request/", TelegramOtpView.as_view(), name="telegram_otp"),
     path("telegram_webhook/", TelegramWebhookView.as_view(), name="telegram_webhook"),

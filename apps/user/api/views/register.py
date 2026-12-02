@@ -1,7 +1,7 @@
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
-from rest_framework.throttling import UserRateThrottle
 
+from apps.shared.security import LoginAccountThrottle, LoginIpHourlyThrottle, LoginIpThrottle
 from apps.user.api.serializers.register import RegisterSerializer
 from apps.user.models import User
 from apps.user.services.user_service import UserService
@@ -11,7 +11,7 @@ class RegisterAPIView(GenericAPIView):
     serializer_class = RegisterSerializer
     queryset = User.objects.all()
     permission_classes = [AllowAny]
-    throttle_classes = [UserRateThrottle]
+    throttle_classes = [LoginIpThrottle, LoginIpHourlyThrottle, LoginAccountThrottle]
 
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)

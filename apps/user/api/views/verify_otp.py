@@ -1,13 +1,13 @@
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny
-from rest_framework.throttling import UserRateThrottle
 
+from apps.shared.security import LoginAccountThrottle, LoginIpHourlyThrottle, LoginIpThrottle
 from apps.user.services.user_service import UserService
 
 
 class VerifyOTPAPIView(GenericAPIView):
     permission_classes = [AllowAny]
-    throttle_classes = [UserRateThrottle]
+    throttle_classes = [LoginIpThrottle, LoginIpHourlyThrottle, LoginAccountThrottle]
 
     def post(self, request, *args, **kwargs):
         otp = request.data.get("otp")
