@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 class BotBaseAPIView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = []
 
 from apps.integrations.services import resolve_telegram_user
 from apps.notification.services.admin_telegram_service import AdminTelegramNotifier
