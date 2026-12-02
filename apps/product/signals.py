@@ -1,11 +1,11 @@
 from django.db import transaction
-from django.db.models.signals import post_save, pre_save
+from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 
 from apps.shared.middleware.middleware import get_logger
 from apps.shared.utils.compress import compress_image
 
-from .models import Category, Image, SubCategory
+from .models import Category, Image, Product, SubCategory
 
 logger = get_logger()
 
@@ -184,3 +184,12 @@ def compress_subcategory_image_after_save(sender, instance, created, **kwargs):
         return
 
     transaction.on_commit(lambda: _compress_category_image(instance, 'image', 'image_compressed'))
+
+
+@receiver([post_save, post_delete], sender=Category)
+@receiver([post_save, post_delete], sender=SubCategory)
+@receiver([post_save, post_delete], sender=Image)
+@receiver([post_save, post_delete], sender=Product)
+def invalidate_catalog_cache(sender, **kwargs):
+    from apps.shared.cache_utils import CATALOG_CACHE_NS, bump_cache_version
+    bump_cache_version(CATALOG_CACHE_NS)

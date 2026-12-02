@@ -8,13 +8,23 @@ class TunedArgon2Hasher(Argon2PasswordHasher):
     time_cost = 2
 
 
-class GeneralThrottle(AnonRateThrottle):
+class GeneralThrottle(SimpleRateThrottle):
     scope = "general"
 
     def __init__(self):
         super().__init__()
         self.num_requests = 3
         self.duration = 10
+
+    def get_cache_key(self, request, view):
+        if request.user and request.user.is_authenticated:
+            ident = f"user:{request.user.pk}"
+        else:
+            ident = f"ip:{self.get_ident(request)}"
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": ident,
+        }
 
 
 class GeneralUserThrottle(UserRateThrottle):
