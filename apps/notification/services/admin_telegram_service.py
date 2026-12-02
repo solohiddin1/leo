@@ -16,6 +16,31 @@ class AdminTelegramNotifier:
     def get_token(cls) -> str:
         return settings.TELEGRAM_ADMIN_BOT_TOKEN or settings.TELEGRAM_BOT_TOKEN or ""
 
+    @classmethod
+    def get_chat_ids(cls) -> list[str]:
+        raw = getattr(settings, "TELEGRAM_ADMIN_CHAT_ID", None)
+        if not raw:
+            return []
+        if isinstance(raw, (list, tuple, set)):
+            return [str(cid).strip() for cid in raw if str(cid).strip()]
+        return [cid.strip() for cid in str(raw).split(",") if cid.strip()]
+
+    @staticmethod
+    def _read_photo_bytes(photo_file) -> tuple[bytes | None, str]:
+        filename = "photo.jpg"
+        if hasattr(photo_file, "path"):
+            with open(photo_file.path, "rb") as f:
+                return f.read(), photo_file.name.split("/")[-1]
+        if isinstance(photo_file, str):
+            with open(photo_file, "rb") as f:
+                return f.read(), photo_file.split("/")[-1]
+        if hasattr(photo_file, "read"):
+            photo_file.seek(0)
+            if hasattr(photo_file, "name"):
+                filename = photo_file.name
+            return photo_file.read(), filename
+        return None, filename
+
     @staticmethod
     def send_heavy_request(url: str, data: dict):
         try:
@@ -33,133 +58,110 @@ class AdminTelegramNotifier:
     @classmethod
     def send(cls, text: str, reply_markup: dict = None) -> None:
         token = cls.get_token()
-        if not token or not settings.TELEGRAM_ADMIN_CHAT_ID:
+        chat_ids = cls.get_chat_ids()
+        if not token or not chat_ids:
             return
-        try:
-            url = f"https://api.telegram.org/bot{token}/sendMessage"
-            payload = {
-                "chat_id": settings.TELEGRAM_ADMIN_CHAT_ID,
-                "text": text,
-                "parse_mode": "HTML",
-            }
-            if reply_markup is not None:
-                payload["reply_markup"] = reply_markup
-            executor.submit(cls.send_heavy_request, url, data=payload)
-            logger.info(f"Notified admin telegram chat: {text}")
-        except Exception as exc:
-            logger.warning(f"Failed to notify admin telegram chat: {exc}")
+        url = f"https://api.telegram.org/bot{token}/sendMessage"
+        for chat_id in chat_ids:
+            try:
+                payload = {
+                    "chat_id": chat_id,
+                    "text": text,
+                    "parse_mode": "HTML",
+                }
+                if reply_markup is not None:
+                    payload["reply_markup"] = reply_markup
+                executor.submit(cls.send_heavy_request, url, data=payload)
+                logger.info(f"Notified admin telegram chat {chat_id}: {text}")
+            except Exception as exc:
+                logger.warning(f"Failed to notify admin telegram chat {chat_id}: {exc}")
 
     @classmethod
     def send_photo(cls, photo_file, caption: str = "", reply_markup: dict = None) -> None:
         token = cls.get_token()
-        if not token or not settings.TELEGRAM_ADMIN_CHAT_ID:
+        chat_ids = cls.get_chat_ids()
+        if not token or not chat_ids:
             return
         try:
-            url = f"https://api.telegram.org/bot{token}/sendPhoto"
-            data = {
-                "chat_id": settings.TELEGRAM_ADMIN_CHAT_ID,
-                "caption": caption,
-                "parse_mode": "HTML",
-            }
-            if reply_markup is not None:
-                data["reply_markup"] = json_lib.dumps(reply_markup)
-
-            file_content = None
-            filename = "photo.jpg"
-
-            if hasattr(photo_file, "path"):
-                with open(photo_file.path, "rb") as f:
-                    file_content = f.read()
-                filename = photo_file.name.split("/")[-1]
-            elif isinstance(photo_file, str):
-                with open(photo_file, "rb") as f:
-                    file_content = f.read()
-                filename = photo_file.split("/")[-1]
-            elif hasattr(photo_file, "read"):
-                photo_file.seek(0)
-                file_content = photo_file.read()
-                if hasattr(photo_file, "name"):
-                    filename = photo_file.name
-
+            file_content, filename = cls._read_photo_bytes(photo_file)
             if not file_content:
                 return
-
-            files = {"photo": (filename, file_content, "image/jpeg")}
-            executor.submit(cls.send_photo_request, url, data=data, files=files)
-            logger.info(f"Sent photo to admin telegram chat: {caption}")
+            url = f"https://api.telegram.org/bot{token}/sendPhoto"
+            for chat_id in chat_ids:
+                data = {
+                    "chat_id": chat_id,
+                    "caption": caption,
+                    "parse_mode": "HTML",
+                }
+                if reply_markup is not None:
+                    data["reply_markup"] = json_lib.dumps(reply_markup)
+                files = {"photo": (filename, file_content, "image/jpeg")}
+                executor.submit(cls.send_photo_request, url, data=data, files=files)
+                logger.info(f"Sent photo to admin telegram chat {chat_id}: {caption}")
         except Exception as exc:
             logger.warning(f"Failed to send photo to admin telegram chat: {exc}")
 
     @classmethod
-    def send_photo_sync(cls, photo_file, caption: str = "", reply_markup: dict = None) -> None:
+    def send_photo_sync(cls, photo_file, caption: str = "", reply_markup: dict = None, chat_id: str = None) -> None:
         token = cls.get_token()
-        if not token or not settings.TELEGRAM_ADMIN_CHAT_ID:
+        target_ids = [chat_id] if chat_id else cls.get_chat_ids()
+        if not token or not target_ids:
             return
         try:
-            url = f"https://api.telegram.org/bot{token}/sendPhoto"
-            data = {
-                "chat_id": settings.TELEGRAM_ADMIN_CHAT_ID,
-                "caption": caption,
-                "parse_mode": "HTML",
-            }
-            if reply_markup is not None:
-                data["reply_markup"] = json_lib.dumps(reply_markup)
-
-            file_content = None
-            filename = "photo.jpg"
-
-            if hasattr(photo_file, "path"):
-                with open(photo_file.path, "rb") as f:
-                    file_content = f.read()
-                filename = photo_file.name.split("/")[-1]
-            elif isinstance(photo_file, str):
-                with open(photo_file.path, "rb") as f:
-                    file_content = f.read()
-                filename = photo_file.split("/")[-1]
-            elif hasattr(photo_file, "read"):
-                photo_file.seek(0)
-                file_content = photo_file.read()
-                if hasattr(photo_file, "name"):
-                    filename = photo_file.name
-
+            file_content, filename = cls._read_photo_bytes(photo_file)
             if not file_content:
                 return
-
-            files = {"photo": (filename, file_content, "image/jpeg")}
-            cls.send_photo_request(url, data=data, files=files)
-            logger.info(f"Sent photo synchronously to admin telegram chat: {caption}")
+            url = f"https://api.telegram.org/bot{token}/sendPhoto"
+            for target_id in target_ids:
+                data = {
+                    "chat_id": target_id,
+                    "caption": caption,
+                    "parse_mode": "HTML",
+                }
+                if reply_markup is not None:
+                    data["reply_markup"] = json_lib.dumps(reply_markup)
+                files = {"photo": (filename, file_content, "image/jpeg")}
+                cls.send_photo_request(url, data=data, files=files)
+                logger.info(f"Sent photo synchronously to admin telegram chat {target_id}: {caption}")
         except Exception as exc:
             logger.warning(f"Failed to send photo synchronously to admin telegram chat: {exc}")
 
     @classmethod
-    def send_sync(cls, text: str, reply_markup: dict = None) -> None:
+    def send_sync(cls, text: str, reply_markup: dict = None, chat_id: str = None) -> None:
         token = cls.get_token()
-        if not token or not settings.TELEGRAM_ADMIN_CHAT_ID:
+        target_ids = [chat_id] if chat_id else cls.get_chat_ids()
+        if not token or not target_ids:
             return
-        try:
-            url = f"https://api.telegram.org/bot{token}/sendMessage"
-            payload = {
-                "chat_id": settings.TELEGRAM_ADMIN_CHAT_ID,
-                "text": text,
-                "parse_mode": "HTML",
-            }
-            if reply_markup is not None:
-                payload["reply_markup"] = reply_markup
-            cls.send_heavy_request(url, data=payload)
-            logger.info(f"Notified admin telegram chat synchronously: {text}")
-        except Exception as exc:
-            logger.warning(f"Failed to notify admin telegram chat synchronously: {exc}")
+        url = f"https://api.telegram.org/bot{token}/sendMessage"
+        for target_id in target_ids:
+            try:
+                payload = {
+                    "chat_id": target_id,
+                    "text": text,
+                    "parse_mode": "HTML",
+                }
+                if reply_markup is not None:
+                    payload["reply_markup"] = reply_markup
+                cls.send_heavy_request(url, data=payload)
+                logger.info(f"Notified admin telegram chat {target_id} synchronously: {text}")
+            except Exception as exc:
+                logger.warning(f"Failed to notify admin telegram chat {target_id} synchronously: {exc}")
 
     @classmethod
     def send_media_and_message(cls, photos: list, text: str, reply_markup: dict = None) -> None:
         """
         Sends photos first in sequential order, then sends the text message with reply_markup.
-        Runs in a single background thread so Telegram receives items in exact order.
+        Runs in a single background thread so Telegram receives items in exact order per chat.
         """
+        chat_ids = cls.get_chat_ids()
+        if not chat_ids:
+            return
+
         def _task():
-            for photo, caption in photos:
-                cls.send_photo_sync(photo, caption=caption)
-            cls.send_sync(text, reply_markup=reply_markup)
+            for chat_id in chat_ids:
+                for photo, caption in photos:
+                    cls.send_photo_sync(photo, caption=caption, chat_id=chat_id)
+                cls.send_sync(text, reply_markup=reply_markup, chat_id=chat_id)
 
         executor.submit(_task)
 
