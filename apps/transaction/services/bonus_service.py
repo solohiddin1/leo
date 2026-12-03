@@ -130,7 +130,9 @@ class BonusService:
             BonusService._clear_user_balance_cache(user.id)
 
             transaction.on_commit(
-                lambda: BonusService._notify_bonus_code_registered(user, bonus_code, user_summa.summa)
+                lambda: BonusService._notify_bonus_code_registered(
+                    user, bonus_code, user_summa.summa, notify_admin=False
+                )
             )
 
             return success_response({
@@ -139,7 +141,13 @@ class BonusService:
             })
 
     @staticmethod
-    def _notify_bonus_code_registered(user: User, bonus_code: BonusCode, awarded_summa: int, claim_id: int = None) -> None:
+    def _notify_bonus_code_registered(
+        user: User,
+        bonus_code: BonusCode,
+        awarded_summa: int,
+        claim_id: int = None,
+        notify_admin: bool = True,
+    ) -> None:
         from apps.notification.messages import NotificationMessages
         from apps.notification.services.notification_service import NotificationService
 
@@ -157,7 +165,8 @@ class BonusService:
                 "status": BonusClaimStatus.PENDING,
             },
         )
-        BonusService.notify_code_used(bonus_code, user, claim_id=claim_id)
+        if notify_admin:
+            BonusService.notify_code_used(bonus_code, user, claim_id=claim_id)
 
     @staticmethod
     def approve_claim(claim_id: int, admin_user: User):
