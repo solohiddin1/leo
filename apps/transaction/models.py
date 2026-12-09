@@ -50,8 +50,8 @@ class UserSumma(BaseModel):
     user = models.ForeignKey(User, models.CASCADE, 'points')
     bonus = models.ForeignKey(Bonus, models.SET_NULL, 'redemptions', null=True, blank=True,
                               verbose_name="Бонус")
-    code = models.OneToOneField(BonusCode, models.CASCADE, related_name='redemption',
-                                verbose_name="Код")
+    code = models.ForeignKey(BonusCode, models.CASCADE, related_name='redemptions',
+                             verbose_name="Код")
     store = models.ForeignKey("shared.Store", on_delete=models.SET_NULL, null=True,
                               related_name="bonus_claims")
     product = models.ForeignKey(

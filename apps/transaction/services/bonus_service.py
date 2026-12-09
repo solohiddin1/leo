@@ -271,19 +271,24 @@ class BonusService:
 
     @staticmethod
     def notify_code_used(code: BonusCode, user: User = None, claim_id: int = None):
+        latest_claim = (
+            UserSumma.objects.filter(id=claim_id).prefetch_related("images").first()
+            if claim_id
+            else code.redemptions.order_by("-created_at").prefetch_related("images").first()
+        )
 
-        if not user and hasattr(code, "redemption") and code.redemption:
-            user = code.redemption.user
+        if not user and latest_claim:
+            user = latest_claim.user
 
-        if not claim_id and hasattr(code, "redemption") and code.redemption:
-            claim_id = code.redemption.id
+        if not claim_id and latest_claim:
+            claim_id = latest_claim.id
 
         user_name = f"{user.first_name} {user.last_name}".strip() if user else "N/A"
         user_phone = user.username if user else "N/A"
 
         product_name = "N/A"
-        if hasattr(code, "redemption") and code.redemption and code.redemption.product:
-            product_name = code.redemption.product.name
+        if latest_claim and latest_claim.product:
+            product_name = latest_claim.product.name
         elif code.bonus and code.bonus.product:
             product_name = code.bonus.product.name
 
@@ -313,11 +318,7 @@ class BonusService:
 
         # Collect user-uploaded bonus redemption images if available
         photos_to_send = []
-        claim = None
-        if claim_id:
-            claim = UserSumma.objects.filter(id=claim_id).prefetch_related("images").first()
-        elif hasattr(code, "redemption") and code.redemption:
-            claim = code.redemption
+        claim = latest_claim
 
         if claim:
             for idx, img_obj in enumerate(claim.images.all(), start=1):

@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from apps.order.models import Order, OrderItem, OrderProblemImage
 from apps.product.api.serializers.products import ProductListSerializer
+from apps.user.api.serializers.store import StoreSerializer
 
 MAX_IMAGE_COUNT = 3
 MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024  # 10 mb
@@ -24,6 +25,7 @@ class OrderProblemImageSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     problem_images = OrderProblemImageSerializer(many=True, read_only=True)
+    store = StoreSerializer(read_only=True)
 
     class Meta:
         model = Order
@@ -32,6 +34,7 @@ class OrderSerializer(serializers.ModelSerializer):
             'total_price',
             'state',
             'is_completed',
+            'store',
             'problem_note',
             'problem_images',
             'items',

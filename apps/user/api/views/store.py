@@ -23,13 +23,20 @@ class UserRedeemedStoreListView(ListAPIView):
     serializer_class = StoreSerializer
 
     def get_queryset(self):
+        user = self.request.user
+        base_stores = (
+            Store.objects.filter(region_id=user.region_id)
+            if user.region_id
+            else Store.objects.all()
+        )
+
         all_stores = self.request.query_params.get("all_stores", "").lower() == "true"
         if all_stores:
-            return Store.objects.all()
+            return base_stores
 
-        user_stores = Store.objects.filter(bonus_claims__user=self.request.user).distinct()
+        user_stores = base_stores.filter(bonus_claims__user=user).distinct()
         if not user_stores.exists():
-            return Store.objects.all()
+            return base_stores
         return user_stores
 
     def list(self, request, *args, **kwargs):

@@ -67,6 +67,9 @@ class BonusRepo:
         claim.reviewed_by = admin_user
         claim.reviewed_at = now
         claim.save()
+        if claim.code_id:
+            claim.code.is_used = False
+            claim.code.save(update_fields=['is_used'])
 
     @staticmethod
     def sum_pending(user: User) -> int:

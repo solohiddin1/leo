@@ -11,18 +11,31 @@ from apps.user.models import User
 class OrderRepo:
     @staticmethod
     def get_user_orders(user: User) -> QuerySet[Order]:
-        return Order.objects.filter(user=user).order_by("-created_at")
+        return (
+            Order.objects.filter(user=user)
+            .select_related("store", "store__region")
+            .order_by("-created_at")
+        )
 
     @staticmethod
     def get_active_orders(user: User) -> QuerySet[Order]:
-        return Order.objects.filter(
-            user=user,
-            is_completed=False,
-        ).exclude(state=OrderState.CANCELLED).order_by("-created_at")
+        return (
+            Order.objects.filter(
+                user=user,
+                is_completed=False,
+            )
+            .exclude(state=OrderState.CANCELLED)
+            .select_related("store", "store__region")
+            .order_by("-created_at")
+        )
 
     @staticmethod
     def get_order_by_id(user: User, order_id: int) -> Order | None:
-        return Order.objects.filter(user=user, id=order_id).first()
+        return (
+            Order.objects.filter(user=user, id=order_id)
+            .select_related("store", "store__region")
+            .first()
+        )
 
     @staticmethod
     def approve_order(order: Order) -> Order:
