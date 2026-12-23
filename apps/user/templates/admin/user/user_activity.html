@@ -1,0 +1,732 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .ua-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid #dee2e6;
+  }
+  .ua-avatar-placeholder {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: #e9ecef;
+    color: #495057;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .ua-thumb {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #dee2e6;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .ua-thumb:hover {
+    transform: scale(1.06);
+  }
+  .ua-thumbs-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ua-stat-card {
+    border-left: 4px solid #17a2b8;
+  }
+  .ua-stat-card.success { border-left-color: #28a745; }
+  .ua-stat-card.warning { border-left-color: #ffc107; }
+  .ua-stat-card.primary { border-left-color: #007bff; }
+  .ua-stat-card.secondary { border-left-color: #6c757d; }
+  .ua-tab-pane { display: none; }
+  .ua-tab-pane.active { display: block; }
+  .ua-lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.82);
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .ua-lightbox.open { display: flex; }
+  .ua-lightbox img {
+    max-width: 92vw;
+    max-height: 88vh;
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+  .ua-lightbox-close {
+    position: fixed;
+    top: 16px;
+    right: 24px;
+    color: #fff;
+    font-size: 32px;
+    cursor: pointer;
+    line-height: 1;
+  }
+</style>
+{% endblock %}
+
+{% block content_title %}
+  {{ user_obj.get_full_name|default:user_obj.username }} — Activity
+{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'admin:index' %}">{% trans 'Home' %}</a></li>
+  <li class="breadcrumb-item"><a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a></li>
+  <li class="breadcrumb-item"><a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a></li>
+  <li class="breadcrumb-item"><a href="{% url opts|admin_urlname:'change' user_obj.pk %}">{{ user_obj.username }}</a></li>
+  <li class="breadcrumb-item active">Activity</li>
+</ol>
+{% endblock %}
+
+{% block page_actions %}
+<div class="col-12 col-md-auto d-flex align-items-center justify-content-md-end mt-2 mt-md-0">
+  <a href="{% url opts|admin_urlname:'change' user_obj.pk %}" class="btn btn-sm btn-primary mr-2">
+    <i class="fas fa-user-edit mr-1"></i> Edit User
+  </a>
+  <a href="{% url opts|admin_urlname:'changelist' %}" class="btn btn-sm btn-outline-secondary">
+    <i class="fas fa-arrow-left mr-1"></i> All Users
+  </a>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <!-- User Profile Summary Card -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between">
+        <div class="d-flex align-items-center mb-2 mb-md-0">
+          {% if user_obj.avatar %}
+            <img src="{{ user_obj.avatar.url }}" alt="{{ user_obj.username }}" class="ua-avatar mr-3">
+          {% else %}
+            <div class="ua-avatar-placeholder mr-3">
+              {{ user_obj.first_name|default:user_obj.username|slice:":1"|upper }}
+            </div>
+          {% endif %}
+          <div>
+            <h4 class="mb-1">
+              {{ user_obj.first_name }} {{ user_obj.last_name }}
+              {% if user_obj.is_verified %}
+                <span class="badge badge-success ml-1">Verified</span>
+              {% else %}
+                <span class="badge badge-secondary ml-1">Unverified</span>
+              {% endif %}
+              {% if not user_obj.is_active %}
+                <span class="badge badge-danger ml-1">Inactive</span>
+              {% endif %}
+            </h4>
+            <div class="text-muted small">
+              <span class="mr-3"><i class="fas fa-phone mr-1"></i>{{ user_obj.username }}</span>
+              {% if user_obj.telegram_id %}
+                <span class="mr-3"><i class="fab fa-telegram mr-1"></i>ID: {{ user_obj.telegram_id }}{% if user_obj.telegram_username %} (@{{ user_obj.telegram_username }}){% endif %}</span>
+              {% endif %}
+              {% if user_obj.region %}
+                <span class="mr-3"><i class="fas fa-map-marker-alt mr-1"></i>{{ user_obj.region.name_uz }}</span>
+              {% endif %}
+              {% if user_obj.job %}
+                <span class="mr-3"><i class="fas fa-briefcase mr-1"></i>{{ user_obj.job.title }}</span>
+              {% endif %}
+              <span class="mr-3"><i class="fas fa-language mr-1"></i>{{ user_obj.lang|upper }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="text-md-right">
+          <div class="text-muted small">Current Balance</div>
+          <div class="h3 mb-0 text-success font-weight-bold">{{ user_obj.balance }}</div>
+          <div class="text-muted small">Joined: {{ user_obj.date_joined|date:"Y-m-d H:i" }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary KPI Row -->
+  <div class="row mb-3">
+    <div class="col-6 col-md-4 col-lg-2 mb-2">
+      <div class="card ua-stat-card success h-100 mb-0">
+        <div class="card-body py-2 px-3">
+          <div class="text-muted small">Redeemed Codes</div>
+          <div class="h4 mb-0">{{ stats.claims_total }}</div>
+          <div class="small text-muted">
+            Approved: {{ stats.claims_approved }} ({{ stats.approved_summa }})
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2 mb-2">
+      <div class="card ua-stat-card warning h-100 mb-0">
+        <div class="card-body py-2 px-3">
+          <div class="text-muted small">Pending / Rejected</div>
+          <div class="h4 mb-0">{{ stats.claims_pending }} / {{ stats.claims_rejected }}</div>
+          <div class="small text-muted">Images: {{ stats.claim_images_total }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2 mb-2">
+      <div class="card ua-stat-card primary h-100 mb-0">
+        <div class="card-body py-2 px-3">
+          <div class="text-muted small">Orders</div>
+          <div class="h4 mb-0">{{ stats.orders_total }}</div>
+          <div class="small text-muted">Total: {{ stats.orders_summa }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2 mb-2">
+      <div class="card ua-stat-card h-100 mb-0">
+        <div class="card-body py-2 px-3">
+          <div class="text-muted small">Cart Items</div>
+          <div class="h4 mb-0">{{ cart_items|length }}</div>
+          <div class="small text-muted">Active items</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2 mb-2">
+      <div class="card ua-stat-card secondary h-100 mb-0">
+        <div class="card-body py-2 px-3">
+          <div class="text-muted small">Challenges / Videos</div>
+          <div class="h4 mb-0">{{ challenges|length }} / {{ training_videos|length }}</div>
+          <div class="small text-muted">Progress &amp; uploads</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2 mb-2">
+      <div class="card ua-stat-card secondary h-100 mb-0">
+        <div class="card-body py-2 px-3">
+          <div class="text-muted small">Devices / Notifs</div>
+          <div class="h4 mb-0">{{ devices|length }} / {{ stats.notifications_total }}</div>
+          <div class="small text-muted">OTPs: {{ stats.otps_total }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="card">
+    <div class="card-header p-2">
+      <ul class="nav nav-pills" id="ua-tabs">
+        <li class="nav-item">
+          <a class="nav-link active" href="#tab-timeline" data-ua-tab="tab-timeline">
+            <i class="fas fa-stream mr-1"></i> Timeline <span class="badge badge-light ml-1">{{ timeline|length }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#tab-redemptions" data-ua-tab="tab-redemptions">
+            <i class="fas fa-ticket-alt mr-1"></i> Redeemed Codes &amp; Images <span class="badge badge-light ml-1">{{ claims|length }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#tab-orders" data-ua-tab="tab-orders">
+            <i class="fas fa-shopping-bag mr-1"></i> Orders <span class="badge badge-light ml-1">{{ orders|length }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#tab-cart" data-ua-tab="tab-cart">
+            <i class="fas fa-shopping-cart mr-1"></i> Cart <span class="badge badge-light ml-1">{{ cart_items|length }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#tab-challenges" data-ua-tab="tab-challenges">
+            <i class="fas fa-trophy mr-1"></i> Challenges &amp; Videos <span class="badge badge-light ml-1">{{ stats.challenges_videos_total }}</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#tab-system" data-ua-tab="tab-system">
+            <i class="fas fa-bell mr-1"></i> Notifications, Devices &amp; Auth
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <div class="card-body">
+      <!-- TAB 1: Timeline -->
+      <div class="ua-tab-pane active" id="tab-timeline">
+        {% if timeline %}
+          <div class="table-responsive">
+            <table class="table table-hover table-sm">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Details</th>
+                  <th>Status</th>
+                  <th>Link</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for event in timeline %}
+                <tr>
+                  <td class="text-nowrap">{{ event.timestamp|date:"Y-m-d H:i:s" }}</td>
+                  <td><span class="badge badge-{{ event.badge }}">{{ event.type }}</span></td>
+                  <td>{{ event.summary }}</td>
+                  <td>{{ event.status|default:"-" }}</td>
+                  <td>
+                    {% if event.url %}
+                      <a href="{{ event.url }}" class="btn btn-xs btn-outline-primary">View</a>
+                    {% else %}
+                      -
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No recorded activity for this user yet.</p>
+        {% endif %}
+      </div>
+
+      <!-- TAB 2: Redeemed Codes & Images -->
+      <div class="ua-tab-pane" id="tab-redemptions">
+        {% if claims %}
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover table-sm">
+              <thead class="thead-light">
+                <tr>
+                  <th>ID</th>
+                  <th>Code</th>
+                  <th>Product</th>
+                  <th>Store</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Reviewed By / Reason</th>
+                  <th>Images</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for claim in claims %}
+                <tr>
+                  <td>
+                    <a href="{% url 'admin:transaction_usersumma_change' claim.pk %}">#{{ claim.pk }}</a>
+                  </td>
+                  <td><code>{{ claim.code.code }}</code></td>
+                  <td>{{ claim.product|default:"-" }}</td>
+                  <td>{{ claim.store|default:"-" }}</td>
+                  <td><strong>{{ claim.summa }}</strong></td>
+                  <td>
+                    {% if claim.status == "approved" %}
+                      <span class="badge badge-success">{{ claim.get_status_display }}</span>
+                    {% elif claim.status == "rejected" %}
+                      <span class="badge badge-danger">{{ claim.get_status_display }}</span>
+                    {% else %}
+                      <span class="badge badge-warning">{{ claim.get_status_display }}</span>
+                    {% endif %}
+                    {% if claim.is_expired %}
+                      <span class="badge badge-secondary">Expired</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if claim.reviewed_by %}
+                      <div>{{ claim.reviewed_by.username }}</div>
+                    {% endif %}
+                    {% if claim.reviewed_at %}
+                      <div class="small text-muted">{{ claim.reviewed_at|date:"Y-m-d H:i" }}</div>
+                    {% endif %}
+                    {% if claim.rejection_reason %}
+                      <div class="small text-danger">{{ claim.rejection_reason }}</div>
+                    {% endif %}
+                    {% if not claim.reviewed_by and not claim.rejection_reason %}-{% endif %}
+                  </td>
+                  <td>
+                    {% with imgs=claim.images.all %}
+                      {% if imgs %}
+                        <div class="ua-thumbs-wrap">
+                          {% for img in imgs %}
+                            {% if img.image %}
+                              <img src="{{ img.image.url }}" alt="Redemption #{{ claim.pk }}" class="ua-thumb" onclick="openUaLightbox('{{ img.image.url }}')">
+                            {% endif %}
+                          {% endfor %}
+                        </div>
+                      {% else %}
+                        <span class="text-muted small">No images</span>
+                      {% endif %}
+                    {% endwith %}
+                  </td>
+                  <td class="text-nowrap">{{ claim.created_at|date:"Y-m-d H:i" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No redeemed codes found.</p>
+        {% endif %}
+      </div>
+
+      <!-- TAB 3: Orders -->
+      <div class="ua-tab-pane" id="tab-orders">
+        {% if orders %}
+          {% for order in orders %}
+            <div class="card mb-3 border">
+              <div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center bg-light">
+                <div>
+                  <a href="{% url 'admin:order_order_change' order.pk %}" class="font-weight-bold mr-2">Order #{{ order.pk }}</a>
+                  {% if order.state == "completed" or order.state == "accepted" %}
+                    <span class="badge badge-success">{{ order.get_state_display }}</span>
+                  {% elif order.state == "cancelled" %}
+                    <span class="badge badge-danger">{{ order.get_state_display }}</span>
+                  {% else %}
+                    <span class="badge badge-info">{{ order.get_state_display }}</span>
+                  {% endif %}
+                  {% if order.store %}
+                    <span class="ml-2 text-muted small"><i class="fas fa-store mr-1"></i>{{ order.store.name }}</span>
+                  {% endif %}
+                </div>
+                <div class="small">
+                  <strong class="mr-3">Total: {{ order.total_price }}</strong>
+                  <span class="text-muted">{{ order.created_at|date:"Y-m-d H:i" }}</span>
+                </div>
+              </div>
+              <div class="card-body py-2">
+                {% if order.items.all %}
+                  <table class="table table-sm mb-2">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th>Price</th>
+                        <th>Qty</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for item in order.items.all %}
+                        <tr>
+                          <td>{{ item.product }}</td>
+                          <td>{{ item.price }}</td>
+                          <td>{{ item.quantity }}</td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                {% endif %}
+                {% if order.problem_note %}
+                  <div class="alert alert-warning py-1 px-2 mb-2 small">
+                    <strong>Problem note:</strong> {{ order.problem_note }}
+                  </div>
+                {% endif %}
+                {% if order.problem_images.all %}
+                  <div class="small text-muted mb-1">Problem Images:</div>
+                  <div class="ua-thumbs-wrap">
+                    {% for pimg in order.problem_images.all %}
+                      {% if pimg.image %}
+                        <img src="{{ pimg.image.url }}" alt="Order #{{ order.pk }} problem" class="ua-thumb" onclick="openUaLightbox('{{ pimg.image.url }}')">
+                      {% endif %}
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">No orders found.</p>
+        {% endif %}
+      </div>
+
+      <!-- TAB 4: Cart -->
+      <div class="ua-tab-pane" id="tab-cart">
+        {% if cart_items %}
+          <div class="table-responsive">
+            <table class="table table-bordered table-sm">
+              <thead class="thead-light">
+                <tr>
+                  <th>Product</th>
+                  <th>Price</th>
+                  <th>Quantity</th>
+                  <th>Added At</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in cart_items %}
+                <tr>
+                  <td>{{ item.product }}</td>
+                  <td>{{ item.price }}</td>
+                  <td>{{ item.quantity }}</td>
+                  <td>{{ item.created_at|date:"Y-m-d H:i" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">Cart is empty.</p>
+        {% endif %}
+      </div>
+
+      <!-- TAB 5: Challenges & Training Videos -->
+      <div class="ua-tab-pane" id="tab-challenges">
+        <h5 class="mb-2">Challenges</h5>
+        {% if challenges %}
+          <div class="table-responsive mb-4">
+            <table class="table table-bordered table-sm">
+              <thead class="thead-light">
+                <tr>
+                  <th>Challenge</th>
+                  <th>Product</th>
+                  <th>Progress</th>
+                  <th>Reward</th>
+                  <th>Completed</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ch in challenges %}
+                <tr>
+                  <td>{{ ch.challenge.title }}</td>
+                  <td>{{ ch.challenge.product }}</td>
+                  <td>{{ ch.current_count }} / {{ ch.challenge.target_count }}</td>
+                  <td>{{ ch.challenge.reward_amount }}</td>
+                  <td>
+                    {% if ch.is_completed %}
+                      <span class="badge badge-success">Yes ({{ ch.completed_at|date:"Y-m-d H:i" }})</span>
+                    {% else %}
+                      <span class="badge badge-secondary">No</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ ch.updated_at|date:"Y-m-d H:i" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-4">No challenge progress recorded.</p>
+        {% endif %}
+
+        <h5 class="mb-2">Training Videos</h5>
+        {% if training_videos %}
+          <div class="table-responsive">
+            <table class="table table-bordered table-sm">
+              <thead class="thead-light">
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Status</th>
+                  <th>Awarded Points</th>
+                  <th>Media</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for vid in training_videos %}
+                <tr>
+                  <td><a href="{% url 'admin:shared_trainingvideo_change' vid.pk %}">#{{ vid.pk }}</a></td>
+                  <td>{{ vid.name }}</td>
+                  <td><span class="badge badge-info">{{ vid.get_status_display }}</span></td>
+                  <td>{% if vid.points_awarded %}{{ vid.awarded_points }}{% else %}0{% endif %}</td>
+                  <td>
+                    {% if vid.youtube_url %}
+                      <a href="{{ vid.youtube_url }}" target="_blank" rel="noopener">YouTube</a>
+                    {% endif %}
+                    {% if vid.file %}
+                      <a href="{{ vid.file.url }}" target="_blank" rel="noopener" class="ml-2">File</a>
+                    {% endif %}
+                    {% if not vid.youtube_url and not vid.file %}-{% endif %}
+                  </td>
+                  <td>{{ vid.created_at|date:"Y-m-d H:i" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No training videos uploaded by this user.</p>
+        {% endif %}
+      </div>
+
+      <!-- TAB 6: Notifications, Devices & Auth -->
+      <div class="ua-tab-pane" id="tab-system">
+        <h5 class="mb-2">Recent Notifications (latest 50)</h5>
+        {% if notifications %}
+          <div class="table-responsive mb-4">
+            <table class="table table-bordered table-sm">
+              <thead class="thead-light">
+                <tr>
+                  <th>Type</th>
+                  <th>Title</th>
+                  <th>Body</th>
+                  <th>Read</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for n in notifications %}
+                <tr>
+                  <td><span class="badge badge-secondary">{{ n.notification_type }}</span></td>
+                  <td>{{ n.title }}</td>
+                  <td>{{ n.body|truncatechars:120 }}</td>
+                  <td>{% if n.is_read %}Yes{% else %}No{% endif %}</td>
+                  <td class="text-nowrap">{{ n.created_at|date:"Y-m-d H:i" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-4">No notifications.</p>
+        {% endif %}
+
+        <div class="row">
+          <div class="col-lg-6 mb-3">
+            <h5 class="mb-2">Devices</h5>
+            {% if devices %}
+              <table class="table table-bordered table-sm">
+                <thead class="thead-light">
+                  <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Active</th>
+                    <th>Added</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for d in devices %}
+                  <tr>
+                    <td>{{ d.name }}</td>
+                    <td>{{ d.device_type }}</td>
+                    <td>{% if d.is_active %}Yes{% else %}No{% endif %}</td>
+                    <td>{{ d.created_at|date:"Y-m-d H:i" }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% else %}
+              <p class="text-muted">No devices.</p>
+            {% endif %}
+          </div>
+
+          <div class="col-lg-6 mb-3">
+            <h5 class="mb-2">Recent OTPs (latest 30)</h5>
+            {% if otps %}
+              <table class="table table-bordered table-sm">
+                <thead class="thead-light">
+                  <tr>
+                    <th>Phone</th>
+                    <th>Code</th>
+                    <th>Verified</th>
+                    <th>Used</th>
+                    <th>Created</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for otp in otps %}
+                  <tr>
+                    <td>{{ otp.phone_number }}</td>
+                    <td><code>{{ otp.code }}</code></td>
+                    <td>{% if otp.is_verified %}Yes{% else %}No{% endif %}</td>
+                    <td>{% if otp.is_used %}Yes{% else %}No{% endif %}</td>
+                    <td>{{ otp.created_at|date:"Y-m-d H:i" }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% else %}
+              <p class="text-muted">No OTP records.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <h5 class="mb-2">Telegram Login Tokens (latest 20)</h5>
+        {% if tg_tokens %}
+          <table class="table table-bordered table-sm">
+            <thead class="thead-light">
+              <tr>
+                <th>Token</th>
+                <th>Status</th>
+                <th>Telegram ID</th>
+                <th>OTP Mode</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for tok in tg_tokens %}
+              <tr>
+                <td><code>{{ tok.token|truncatechars:16 }}</code></td>
+                <td>{{ tok.status }}</td>
+                <td>{{ tok.telegram_id|default:"-" }}</td>
+                <td>{% if tok.otp_mode %}Yes{% else %}No{% endif %}</td>
+                <td>{{ tok.created_at|date:"Y-m-d H:i" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="text-muted mb-0">No Telegram login tokens.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox modal for image previews -->
+<div class="ua-lightbox" id="ua-lightbox" onclick="closeUaLightbox(event)">
+  <span class="ua-lightbox-close" onclick="closeUaLightbox(event)">&times;</span>
+  <img src="" alt="Preview" id="ua-lightbox-img">
+</div>
+{% endblock %}
+
+{% block extrajs %}
+{{ block.super }}
+<script>
+  (function () {
+    const links = document.querySelectorAll('#ua-tabs [data-ua-tab]');
+    const panes = document.querySelectorAll('.ua-tab-pane');
+
+    function activateTab(tabId) {
+      links.forEach(function (link) {
+        const isActive = link.getAttribute('data-ua-tab') === tabId;
+        link.classList.toggle('active', isActive);
+      });
+      panes.forEach(function (pane) {
+        pane.classList.toggle('active', pane.id === tabId);
+      });
+    }
+
+    links.forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        e.preventDefault();
+        const tabId = link.getAttribute('data-ua-tab');
+        activateTab(tabId);
+        if (history.replaceState) {
+          history.replaceState(null, '', '#' + tabId);
+        }
+      });
+    });
+
+    if (window.location.hash) {
+      const targetId = window.location.hash.slice(1);
+      if (document.getElementById(targetId)) {
+        activateTab(targetId);
+      }
+    }
+  })();
+
+  function openUaLightbox(url) {
+    const modal = document.getElementById('ua-lightbox');
+    const img = document.getElementById('ua-lightbox-img');
+    img.src = url;
+    modal.classList.add('open');
+  }
+
+  function closeUaLightbox(event) {
+    if (event.target.id === 'ua-lightbox' || event.target.classList.contains('ua-lightbox-close')) {
+      document.getElementById('ua-lightbox').classList.remove('open');
+      document.getElementById('ua-lightbox-img').src = '';
+    }
+  }
+</script>
+{% endblock %}
